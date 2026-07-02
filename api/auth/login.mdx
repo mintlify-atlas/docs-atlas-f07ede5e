@@ -1,0 +1,99 @@
+---
+title: "POST /api/auth/login — Admin authentication"
+sidebarTitle: "POST /login"
+description: "Authenticate with admin credentials to receive a signed JWT Bearer token. Token expires in 1 hour and is required for all write operations."
+---
+
+The `/api/auth/login` endpoint authenticates the system administrator and, on success, returns a signed JSON Web Token (JWT). All protected routes in this API require this token in the `Authorization` header as a `Bearer` credential. The token is valid for **1 hour** from the time it is issued; after expiry you must log in again to obtain a fresh token.
+
+## Endpoint
+
+| Field | Value |
+|---|---|
+| **Method** | `POST` |
+| **Path** | `/api/auth/login` |
+| **Auth required** | No (public) |
+| **Content-Type** | `application/json` |
+
+## Request body
+
+<ParamField body="email" type="string" required>
+  The administrator email address. Must match the value configured in `ADMIN_EMAIL` on the server.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The administrator password. Must match the value configured in `ADMIN_PASSWORD` on the server.
+</ParamField>
+
+## Example request
+
+```bash
+curl -X POST https://proyecto-final-26-6tn2.vercel.app/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "admin@example.com", "password": "yourpassword"}'
+```
+
+## Response — 200 OK
+
+Authentication succeeded. The response body contains a confirmation message and the signed JWT.
+
+<ResponseField name="message" type="string">
+  Human-readable confirmation. Value is always `"Login exitoso"`.
+</ResponseField>
+
+<ResponseField name="token" type="string">
+  Signed JWT string. Include this value in the `Authorization: Bearer <token>` header for every protected request.
+</ResponseField>
+
+```json
+{
+  "message": "Login exitoso",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+<Note>
+  The token encodes the payload `{ email, iat, exp }` and expires **1 hour** after issuance (`exp = iat + 3600`). Once expired, all protected endpoints will return `403 Token inválido o expirado` until you authenticate again.
+</Note>
+
+## Error responses
+
+<Expandable title="400 — Missing credentials">
+
+Returned when either `email` or `password` is absent from the request body.
+
+```json
+{
+  "message": "Email y contraseña son requeridos"
+}
+```
+
+</Expandable>
+
+<Expandable title="401 — Invalid credentials">
+
+Returned when the supplied `email` or `password` does not match the configured admin credentials.
+
+```json
+{
+  "message": "Credenciales inválidas"
+}
+```
+
+</Expandable>
+
+<Expandable title="500 — Server error">
+
+Returned when an unexpected error occurs on the server during authentication.
+
+```json
+{
+  "message": "Error en el servidor"
+}
+```
+
+</Expandable>
+
+<Warning>
+  Never log the returned `token` to the browser console, application logs, or any monitoring system. The token grants full access to all protected routes. Store it in memory or a secure client-side store (for example, an `httpOnly` cookie), and discard it on logout.
+</Warning>

@@ -1,0 +1,95 @@
+---
+title: "Configure the Habilidades API environment"
+sidebarTitle: "Configuration"
+description: "Set up all required environment variables for Firebase Firestore, JWT signing, and admin credentials before running the API."
+---
+
+Before starting the API server you must supply a set of environment variables that configure the Firebase Firestore connection, the JWT signing secret, and the administrator credentials used for authentication. All variables are read at startup via `dotenv`, so they must be present in a `.env` file at the project root (or injected by your hosting provider, such as Vercel's environment variable settings).
+
+<Warning>
+  Never commit a `.env` file containing real credentials to version control. Add `.env` to your `.gitignore` immediately after creating it. If secrets are ever exposed, rotate them: regenerate `JWT_SECRET`, change `ADMIN_PASSWORD`, and, if Firebase keys were leaked, restrict or regenerate them in the Firebase console.
+</Warning>
+
+The full `.env` structure looks like this:
+
+```bash
+# Server
+PORT=3000
+
+# Firebase project configuration
+APY_KEY=""
+AUTH_DOMAIN=""
+PROJECT_ID=""
+STORAGE_BUCKET=""
+MESSAGING_SENDER_ID=""
+APP_ID=""
+
+# JWT & admin authentication
+JWT_SECRET=""
+ADMIN_EMAIL=""
+ADMIN_PASSWORD=""
+```
+
+---
+
+## Server configuration
+
+<ParamField body="PORT" type="number" required={false}>
+  The port on which the Express.js server listens for incoming HTTP connections. If this variable is not set, the server falls back to port **3000**. When deploying to Vercel, the platform manages the port automatically and this variable is typically left empty.
+</ParamField>
+
+---
+
+## Firebase configuration
+
+The following variables come directly from your Firebase project's SDK configuration object. To find them, open the [Firebase console](https://console.firebase.google.com), select your project, navigate to **Project Settings → Your apps → SDK setup and configuration**, and choose **Config**. You will see a `firebaseConfig` object — map each key to the corresponding variable below.
+
+<Note>
+  The environment variable for the Firebase API key is named `APY_KEY` (not `API_KEY`). Make sure you use exactly this name in your `.env` file and on your hosting platform.
+</Note>
+
+<ParamField body="APY_KEY" type="string" required={true}>
+  The Firebase project's public API key (`apiKey` in the `firebaseConfig` object). This key identifies your Firebase project to Google's services. It is safe to use in client-side code but should still be kept out of public repositories to avoid abuse of Firebase quotas.
+</ParamField>
+
+<ParamField body="AUTH_DOMAIN" type="string" required={true}>
+  The Firebase Authentication domain for your project (`authDomain` in `firebaseConfig`). Typically takes the form `your-project-id.firebaseapp.com`. Required to initialise the Firebase app even if you are only using Firestore.
+</ParamField>
+
+<ParamField body="PROJECT_ID" type="string" required={true}>
+  Your Firebase project's unique identifier (`projectId` in `firebaseConfig`). This is the value the Firestore client uses to locate your database. It matches the ID shown in **Project Settings → General**.
+</ParamField>
+
+<ParamField body="STORAGE_BUCKET" type="string" required={true}>
+  The Cloud Storage bucket associated with your Firebase project (`storageBucket` in `firebaseConfig`). Typically takes the form `your-project-id.firebasestorage.app`. Required for Firebase app initialisation even if Firebase Storage is not actively used by the API.
+</ParamField>
+
+<ParamField body="MESSAGING_SENDER_ID" type="string" required={true}>
+  The sender ID used by Firebase Cloud Messaging (`messagingSenderId` in `firebaseConfig`). Required for Firebase app initialisation. You can find it in **Project Settings → Cloud Messaging** as well as in the main `firebaseConfig` snippet.
+</ParamField>
+
+<ParamField body="APP_ID" type="string" required={true}>
+  The unique identifier for the specific Firebase app registered under your project (`appId` in `firebaseConfig`). If your project has multiple apps (iOS, Android, web) make sure you copy the value from the correct web app entry.
+</ParamField>
+
+---
+
+## Authentication
+
+<ParamField body="JWT_SECRET" type="string" required={true}>
+  A secret string used by `jsonwebtoken` to sign and verify all JWTs issued by `POST /api/auth/login`. Tokens expire after **1 hour**. Use a cryptographically random value of at least 32 characters. You can generate one with:
+
+  ```bash
+  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+  ```
+
+  Any change to this value immediately invalidates all previously issued tokens.
+</ParamField>
+
+<ParamField body="ADMIN_EMAIL" type="string" required={true}>
+  The email address of the single administrator account. This value is compared against the `email` field supplied in the `POST /api/auth/login` request body. There is no user-registration flow — this is the only account that can authenticate with the API.
+</ParamField>
+
+<ParamField body="ADMIN_PASSWORD" type="string" required={true}>
+  The password for the administrator account, verified using `bcryptjs` during login. Choose a strong password and store it securely. This value is never returned by any endpoint.
+</ParamField>

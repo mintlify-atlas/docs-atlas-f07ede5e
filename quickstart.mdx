@@ -1,47 +1,150 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get started with the Habilidades API"
+sidebarTitle: "Quickstart"
+description: "Clone the repo, configure environment variables, and make your first API call to the applicants endpoint in under 5 minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
-
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
-
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
-
-    ```bash
-    your-cli start
-    ```
-  </Step>
-</Steps>
+This guide walks you through running the Agencia de Habilidades para el Futuro API on your local machine and making your first authenticated request. By the end you will have the server running, a valid JWT in hand, and a successful response from the applicants endpoint.
 
 <Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
-
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+  You do not need to run anything locally to explore the API. The live deployment is available at **https://proyecto-final-26-6tn2.vercel.app** — you can skip straight to steps 5 and 6, replacing `http://localhost:3000` with that base URL in all commands below.
 </Tip>
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the project from GitHub and move into the new directory.
+
+    ```bash
+    git clone https://github.com/Manuelfg1985/Proyecto_Final_26.git && cd Proyecto_Final_26
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    Install all required packages with npm. The project uses ES Modules (`"type": "module"` in `package.json`), so Node.js 18 or later is recommended.
+
+    ```bash
+    npm install
+    ```
+
+    This installs Express.js v5, the Firebase SDK v12, `jsonwebtoken`, `bcryptjs`, `dotenv`, and `cors`.
+  </Step>
+
+  <Step title="Configure environment variables">
+    Copy the example below into a file named `.env` at the project root and fill in each value. You will need an existing Firebase project to supply the Firebase-specific variables — see the [Configuration guide](/configuration) for details on where to find them.
+
+    ```bash
+    # .env
+    PORT=3000
+
+    # Firebase
+    APY_KEY=""
+    AUTH_DOMAIN=""
+    PROJECT_ID=""
+    STORAGE_BUCKET=""
+    MESSAGING_SENDER_ID=""
+    APP_ID=""
+
+    # JWT & Admin credentials
+    JWT_SECRET=""
+    ADMIN_EMAIL=""
+    ADMIN_PASSWORD=""
+    ```
+
+    | Variable | Description |
+    |---|---|
+    | `PORT` | Port the server listens on. Defaults to `3000` if omitted. |
+    | `APY_KEY` | Firebase project API key (`apiKey` in Firebase config). |
+    | `AUTH_DOMAIN` | Firebase auth domain. |
+    | `PROJECT_ID` | Firebase project ID — used to locate your Firestore database. |
+    | `STORAGE_BUCKET` | Firebase storage bucket. |
+    | `MESSAGING_SENDER_ID` | Firebase messaging sender ID. |
+    | `APP_ID` | Firebase app ID. |
+    | `JWT_SECRET` | Secret used to sign and verify JWTs. Use a long random string. |
+    | `ADMIN_EMAIL` | Email address for the administrator account. |
+    | `ADMIN_PASSWORD` | Password for the administrator account. |
+
+    <Note>
+      You must have a Firebase project with Firestore enabled. Create one at [console.firebase.google.com](https://console.firebase.google.com), then copy the SDK configuration values from **Project Settings → Your apps → SDK setup and configuration**.
+    </Note>
+  </Step>
+
+  <Step title="Start the server">
+    Start the API server with the `start` script.
+
+    ```bash
+    npm start
+    ```
+
+    You should see the server come up on the port defined in your `.env` (default `3000`). Verify it is healthy with the `/up` endpoint:
+
+    ```bash
+    curl http://localhost:3000/up
+    ```
+
+    ```json
+    {
+      "status": "ok",
+      "message": "Servidor activo"
+    }
+    ```
+  </Step>
+
+  <Step title="Authenticate and get a token">
+    Exchange your admin credentials for a signed JWT by calling `POST /api/auth/login`. The token expires after **1 hour**.
+
+    ```bash
+    curl -X POST http://localhost:3000/api/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{"email":"admin@example.com","password":"yourpassword"}'
+    ```
+
+    A successful response returns a JWT:
+
+    ```json
+    {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGV4YW1wbGUuY29tIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDB9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    }
+    ```
+
+    Copy the value of `token` — you will pass it as a Bearer token in the `Authorization` header for all protected requests.
+  </Step>
+
+  <Step title="Make your first API call">
+    The applicants list endpoint is public, so you can call it with or without a token.
+
+    **Without authentication (public):**
+
+    ```bash
+    curl http://localhost:3000/api/postulantes
+    ```
+
+    **With a Bearer token (required for POST / PUT / DELETE):**
+
+    ```bash
+    curl http://localhost:3000/api/postulantes \
+      -H "Authorization: Bearer <your-token-here>"
+    ```
+
+    Both return the same array of applicant objects:
+
+    ```json
+    [
+      {
+        "id": "abc123",
+        "name": "María",
+        "surname": "González",
+        "email": "maria.gonzalez@example.com",
+        "birthdate": "1990-05-14",
+        "telephone": "+54 11 1234-5678",
+        "city": "Buenos Aires",
+        "province": "Buenos Aires",
+        "applied_position": "Desarrolladora Frontend",
+        "application_date": "2024-11-01T00:00:00.000Z",
+        "status": "pending"
+      }
+    ]
+    ```
+
+    You are now fully set up. Head to the [API reference](/api/auth/login) for complete documentation of every endpoint, or see the [Configuration guide](/configuration) for a detailed breakdown of all environment variables.
+  </Step>
+</Steps>

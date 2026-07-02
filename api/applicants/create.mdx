@@ -1,0 +1,177 @@
+---
+title: "POST /api/postulantes — Create a new applicant"
+sidebarTitle: "Create Applicant"
+description: "Create a new applicant record in Firestore. Requires a valid Bearer JWT token. Accepts all applicant fields; application_date and status default automatically."
+---
+
+The **Create Applicant** endpoint adds a new document to the `postulantes` Firestore collection. All core applicant fields must be supplied in the request body. A valid Bearer JWT token obtained from the authentication flow must be included in the `Authorization` header. The `application_date` and `status` fields are set automatically and do not need to be provided.
+
+## Endpoint
+
+| Method | Path |
+|--------|------|
+| `POST` | `/api/postulantes` |
+
+## Authentication
+
+**Required.** Include a valid JWT in the `Authorization` header as a Bearer token.
+
+```
+Authorization: Bearer <your_token>
+```
+
+<Note>
+  If the token is missing, expired, or invalid, the server returns a `401 Unauthorized` or `403 Forbidden` response before any Firestore write is attempted.
+</Note>
+
+## Request Body
+
+<ParamField body="name" type="string" required>
+  First name of the applicant.
+</ParamField>
+
+<ParamField body="surname" type="string" required>
+  Last name (surname) of the applicant.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Email address of the applicant.
+</ParamField>
+
+<ParamField body="birthdate" type="string" required>
+  Date of birth of the applicant (e.g., `"1995-04-12"`).
+</ParamField>
+
+<ParamField body="telephone" type="string" required>
+  Contact telephone number of the applicant.
+</ParamField>
+
+<ParamField body="city" type="string" required>
+  City of residence.
+</ParamField>
+
+<ParamField body="province" type="string" required>
+  Province of residence.
+</ParamField>
+
+<ParamField body="applied_position" type="string" required>
+  The job position the applicant is applying for.
+</ParamField>
+
+<Note>
+  `application_date` is automatically set to the current date and time (`new Date()`) at the moment of creation. `status` defaults to `"pending"`. Neither field needs to be included in the request body.
+</Note>
+
+### Example Request
+
+```bash
+curl -X POST https://proyecto-final-26-6tn2.vercel.app/api/postulantes \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <your_token>" \
+  -d '{
+    "name": "María",
+    "surname": "González",
+    "email": "maria.gonzalez@email.com",
+    "birthdate": "1995-04-12",
+    "telephone": "+54 11 4567-8901",
+    "city": "Buenos Aires",
+    "province": "Buenos Aires",
+    "applied_position": "Diseñadora UX"
+  }'
+```
+
+## Response
+
+### 201 — Created
+
+The applicant record was successfully written to Firestore. The response body echoes back the stored data (note: the Firestore document ID is **not** included in the `201` response).
+
+<ResponseField name="message" type="string">
+  Value: `"User created successfully"`.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The data object written to Firestore.
+
+  <Expandable title="data fields">
+    <ResponseField name="data.name" type="string">
+      First name of the applicant.
+    </ResponseField>
+    <ResponseField name="data.surname" type="string">
+      Last name (surname) of the applicant.
+    </ResponseField>
+    <ResponseField name="data.email" type="string">
+      Email address of the applicant.
+    </ResponseField>
+    <ResponseField name="data.birthdate" type="string">
+      Date of birth of the applicant.
+    </ResponseField>
+    <ResponseField name="data.telephone" type="string">
+      Contact telephone number.
+    </ResponseField>
+    <ResponseField name="data.city" type="string">
+      City of residence.
+    </ResponseField>
+    <ResponseField name="data.province" type="string">
+      Province of residence.
+    </ResponseField>
+    <ResponseField name="data.applied_position" type="string">
+      The job position applied for.
+    </ResponseField>
+    <ResponseField name="data.application_date" type="string">
+      ISO timestamp set automatically at creation time.
+    </ResponseField>
+    <ResponseField name="data.status" type="string">
+      Application status. Automatically set to `"pending"` on creation.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Example Response Body
+
+```json
+{
+  "message": "User created successfully",
+  "data": {
+    "name": "María",
+    "surname": "González",
+    "email": "maria.gonzalez@email.com",
+    "birthdate": "1995-04-12",
+    "telephone": "+54 11 4567-8901",
+    "city": "Buenos Aires",
+    "province": "Buenos Aires",
+    "applied_position": "Diseñadora UX",
+    "application_date": "2024-03-15T10:30:00.000Z",
+    "status": "pending"
+  }
+}
+```
+
+### 401 — Unauthorized
+
+Returned by the auth middleware when no `Authorization` header is present or the token cannot be parsed.
+
+### 403 — Forbidden
+
+Returned by the auth middleware when the token is present but invalid or expired.
+
+### 500 — Internal Server Error
+
+Returned when the Firestore write operation fails unexpectedly.
+
+<ResponseField name="message" type="string">
+  Value: `"Error creating user"`.
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  The underlying error message from the caught exception.
+</ResponseField>
+
+#### Example Error Body
+
+```json
+{
+  "message": "Error creating user",
+  "error": "Firestore write quota exceeded"
+}
+```

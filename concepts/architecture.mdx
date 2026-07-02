@@ -1,0 +1,119 @@
+---
+title: "API architecture: Express, Firestore, and Vercel"
+sidebarTitle: "Architecture"
+description: "How the Habilidades API layers Express.js routing, Firebase Firestore persistence, and JWT auth into a single Node.js service."
+---
+
+The Agencia de Habilidades para el Futuro API is a single Express.js application written with Node.js ESM modules (`"type": "module"` in `package.json`). Firebase Firestore acts as the sole persistence layer, accessed through the Firebase JS SDK directly from the server. All routes live under a unified `/api` prefix, with JWT authentication enforced selectively by a middleware that sits between the router and the controller.
+
+## Directory structure
+
+```
+index.js                        — App entry point: mounts middleware, routes, starts server
+src/
+  config/
+    db.js                       — Firebase init (initializeApp + getFirestore)
+  controllers/
+    auth.js                     — Login controller: validates credentials, signs JWT
+    userController.js           — getAllUsers, getUserById, createUser, updateUser, deleteUser
+  middlewares/
+    authMiddleware.js           — Verifies Bearer JWT, injects req.user into request
+  models/
+    Users.js                    — User class: constructor, toFirestore(), fromFirestore()
+  routes/
+    auth.js                     — POST /login, GET /public, GET /private
+    userRoutes.js               — CRUD routes for /api/postulantes
+```
+
+## Request flow
+
+Every HTTP request passes through the same ordered pipeline before a response is sent:
+
+1. **CORS middleware** — applied globally via `cors`, allowing cross-origin requests from any client.
+2. **Body parser** — `express.json()` deserializes the request body for `POST` and `PUT` handlers.
+3. **Router match** — Express matches the path to either `/api/auth/*` or `/api/postulantes/*`.
+4. **`authMiddleware` (optional)** — only wired to write operations (`POST`, `PUT`, `DELETE` on `/api/postulantes`). Verifies the Bearer token and injects the decoded payload into `req.user`.
+5. **Controller** — business logic runs, calling Firestore through the Firebase JS SDK.
+6. **Firestore** — reads or writes the `postulantes` collection and returns results.
+7. **Response** — the controller serializes the result and sends an HTTP response to the client.
+
+```
+Client
+  │
+  ▼
+CORS + express.json()
+  │
+  ▼
+Router (/api/auth/* or /api/postulantes/*)
+  │
+  ├─ [protected route] → authMiddleware → Controller → Firestore → Response
+  │
+  └─ [public route]   → Controller → Firestore → Response
+```
+
+## Route namespaces
+
+The app exposes two route groups, both mounted under `/api`:
+
+<CardGroup cols={2}>
+  <Card title="/api/auth" icon="key">
+    Handles authentication. Issues JWTs on `POST /login`, and exposes `GET /public` and `GET /private` for testing open and protected access respectively.
+  </Card>
+  <Card title="/api/postulantes" icon="users">
+    Full CRUD for job applicants. Read endpoints (`GET /` and `GET /:id`) are public. Write endpoints (`POST /`, `PUT /:id`, `DELETE /:id`) require a valid Bearer token.
+  </Card>
+</CardGroup>
+
+## Health check
+
+A `GET /up` endpoint is registered at the root level (outside `/api`). It returns a `200 OK` with no authentication required, suitable for uptime monitors and Vercel health checks.
+
+## 404 handler
+
+A catch-all handler is registered after all routes. Any request that does not match a defined path receives a `404` response:
+
+```json
+{
+  "message": "Ruta no encontrada"
+}
+```
+
+## Deployment
+
+The API is deployed on **Vercel** as a serverless Node.js function. The server binds to `process.env.PORT` and falls back to `3000` for local development:
+
+```javascript
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+```
+
+All sensitive configuration — Firebase credentials, JWT secret, and admin credentials — is supplied exclusively through environment variables and never committed to source control.
+
+<Note>
+  Because Vercel uses ESM-compatible Node.js runtimes, the `"type": "module"` setting in `package.json` is sufficient to enable `import`/`export` syntax throughout the codebase without any build step.
+</Note>
+
+## Firebase initialization
+
+`src/config/db.js` calls `initializeApp` with a config object assembled from environment variables, then exports the Firestore instance via `getFirestore`. Every controller imports this shared instance — there is no connection pooling layer; the Firebase SDK manages its own internal state.
+
+```javascript
+import { initializeApp } from "firebase/app";
+import { getFirestore } from "firebase/firestore";
+
+const firebaseConfig = {
+  apiKey:            process.env.APY_KEY,
+  authDomain:        process.env.AUTH_DOMAIN,
+  projectId:         process.env.PROJECT_ID,
+  storageBucket:     process.env.STORAGE_BUCKET,
+  messagingSenderId: process.env.MESSAGING_SENDER_ID,
+  appId:             process.env.APP_ID,
+};
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app);
+```
+
+<Tip>
+  When running locally, place all environment variables in a `.env` file at the project root. The `dotenv` package loads them automatically at startup via `import 'dotenv/config'` in `index.js`.
+</Tip>

@@ -1,0 +1,166 @@
+---
+title: "Applicant data model and Firestore collection"
+sidebarTitle: "Data Model"
+description: "The User/applicant schema stored in Firestore — all fields, types, defaults, and how documents are created, read, and updated."
+---
+
+All job applicants are stored in a single Firestore collection named `postulantes`. Each document maps to one instance of the `User` class defined in `src/models/Users.js`. Firestore auto-generates the document ID; the `id` field is never written to the document body but is always included in API responses by reading `doc.id` on retrieval.
+
+## The `postulantes` collection
+
+The `User` model is the canonical shape for every document in the collection. Its constructor accepts eleven properties, two of which carry server-side defaults:
+
+<ParamField body="id" type="string">
+  Firestore auto-generated document ID. **Not stored in the document body** — `toFirestore()` omits it. Populated from `doc.id` by `fromFirestore()` on reads.
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  Applicant's given name.
+</ParamField>
+
+<ParamField body="surname" type="string" required>
+  Applicant's family name.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Applicant's email address. Used for contact and identification within the collection.
+</ParamField>
+
+<ParamField body="birthdate" type="string" required>
+  Applicant's date of birth. Accepted as a string (e.g. `"1990-04-15"`).
+</ParamField>
+
+<ParamField body="telephone" type="string" required>
+  Contact phone number. Stored as a string to preserve leading zeros and formatting.
+</ParamField>
+
+<ParamField body="city" type="string" required>
+  City of residence.
+</ParamField>
+
+<ParamField body="province" type="string" required>
+  Province or state of residence.
+</ParamField>
+
+<ParamField body="applied_position" type="string" required>
+  The job position the applicant is applying for.
+</ParamField>
+
+<ParamField body="application_date" type="date" default="new Date()">
+  Timestamp of when the application was submitted. Defaults to the current date and time at the moment the document is created if not provided.
+</ParamField>
+
+<ParamField body="status" type="string" default="pending">
+  Current state of the application. Defaults to `"pending"` on creation. Consumer applications are responsible for updating this field to reflect progress through the hiring workflow.
+</ParamField>
+
+## Firestore document body
+
+`toFirestore()` serializes all fields **except** `id` before writing to Firestore. The following is an example of how a document is stored in the `postulantes` collection:
+
+```json
+{
+  "name": "Ana",
+  "surname": "García",
+  "email": "ana@example.com",
+  "birthdate": "1990-04-15",
+  "telephone": "1122334455",
+  "city": "Buenos Aires",
+  "province": "Buenos Aires",
+  "applied_position": "Diseñadora UX",
+  "application_date": "2024-11-01T14:30:00.000Z",
+  "status": "pending"
+}
+```
+
+<Note>
+  The `id` field is intentionally absent from the document body. Firestore assigns the document ID automatically when `addDoc` is called. Storing it redundantly inside the document body would create a consistency risk if the document were ever moved or copied.
+</Note>
+
+## API response shape
+
+When the API reads a document, `fromFirestore(doc)` reconstructs a `User` instance by combining `doc.id` with the fields from `doc.data()`. The `id` is then included in every API response. A `GET /api/postulantes/:id` response looks like this:
+
+```json
+{
+  "id": "k9mXzA3QpLtR2vYc",
+  "name": "Ana",
+  "surname": "García",
+  "email": "ana@example.com",
+  "birthdate": "1990-04-15",
+  "telephone": "1122334455",
+  "city": "Buenos Aires",
+  "province": "Buenos Aires",
+  "applied_position": "Diseñadora UX",
+  "application_date": "2024-11-01T14:30:00.000Z",
+  "status": "pending"
+}
+```
+
+## Model serialization
+
+The `User` class in `src/models/Users.js` handles all serialization and deserialization:
+
+```javascript
+class User {
+  constructor(id = null, name, surname, email, birthdate, telephone,
+              city, province, applied_position,
+              application_date = new Date(), status = 'pending') {
+    this.id               = id;
+    this.name             = name;
+    this.surname          = surname;
+    this.email            = email;
+    this.birthdate        = birthdate;
+    this.telephone        = telephone;
+    this.city             = city;
+    this.province         = province;
+    this.applied_position = applied_position;
+    this.application_date = application_date;
+    this.status           = status;
+  }
+
+  // Strips id — used when writing to Firestore via addDoc / updateDoc
+  toFirestore() {
+    return {
+      name: this.name, surname: this.surname, email: this.email,
+      birthdate: this.birthdate, telephone: this.telephone,
+      city: this.city, province: this.province,
+      applied_position: this.applied_position,
+      application_date: this.application_date, status: this.status,
+    };
+  }
+
+  // Reconstructs User from a Firestore document snapshot
+  static fromFirestore(doc) {
+    if (!doc.exists) return null;
+    const data = doc.data();
+    return new User(doc.id, data.name, data.surname, data.email,
+      data.birthdate, data.telephone, data.city, data.province,
+      data.applied_position, data.application_date, data.status);
+  }
+}
+```
+
+<Tip>
+  `fromFirestore` returns `null` when `doc.exists` is `false` — this happens when a requested document ID does not exist in Firestore. Controllers should check for a `null` return before sending a response, and return `404` accordingly.
+</Tip>
+
+## Status lifecycle
+
+The `status` field is a free-form string that defaults to `"pending"`. The API does not enforce a fixed set of allowed values — it is the responsibility of the consuming application to define and apply its own status vocabulary. Common values might include:
+
+| Value        | Suggested meaning                         |
+|--------------|-------------------------------------------|
+| `pending`    | Application received, not yet reviewed (default) |
+| `reviewing`  | Application is under active review        |
+| `accepted`   | Applicant has been accepted               |
+| `rejected`   | Applicant has been rejected               |
+
+To update the status of an applicant, send a `PUT` request to `/api/postulantes/:id` with a valid Bearer token:
+
+```bash
+curl -X PUT https://your-api.vercel.app/api/postulantes/k9mXzA3QpLtR2vYc \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token>" \
+  -d '{"status": "reviewing"}'
+```

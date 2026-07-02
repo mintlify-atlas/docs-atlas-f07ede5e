@@ -1,0 +1,109 @@
+---
+title: "DELETE /api/postulantes/:id — Remove an applicant"
+sidebarTitle: "Delete Applicant"
+description: "Permanently delete an applicant record from Firestore by document ID. Requires a valid Bearer JWT token. This action cannot be undone."
+---
+
+The **Delete Applicant** endpoint permanently removes a document from the `postulantes` Firestore collection. The target record is identified by its Firestore document ID, which must be supplied as a URL path parameter. A valid Bearer JWT token is required. Once deleted, the record cannot be recovered.
+
+## Endpoint
+
+| Method   | Path |
+|----------|------|
+| `DELETE` | `/api/postulantes/:id` |
+
+## Authentication
+
+**Required.** Include a valid JWT in the `Authorization` header as a Bearer token.
+
+```
+Authorization: Bearer <your_token>
+```
+
+<Note>
+  If the token is missing, expired, or invalid, the server returns a `401 Unauthorized` or `403 Forbidden` response before any Firestore delete is attempted.
+</Note>
+
+## Path Parameters
+
+<ParamField path="id" type="string" required>
+  The Firestore document ID of the applicant record to delete. The server returns `400 Bad Request` if this parameter is absent or empty.
+</ParamField>
+
+## Request
+
+No request body is required.
+
+### Example Request
+
+```bash
+curl -X DELETE https://proyecto-final-26-6tn2.vercel.app/api/postulantes/a1B2c3D4e5F6 \
+  -H "Authorization: Bearer <your_token>"
+```
+
+<Warning>
+  Deletion is **permanent**. Firestore does not provide a built-in recycle bin or undo mechanism. Once the `deleteDoc` call completes, the applicant record is irretrievably removed from the `postulantes` collection.
+</Warning>
+
+## Response
+
+### 200 — Success
+
+The applicant document was successfully deleted from Firestore.
+
+<ResponseField name="message" type="string">
+  Value: `"User deleted successfully"`.
+</ResponseField>
+
+#### Example Response Body
+
+```json
+{
+  "message": "User deleted successfully"
+}
+```
+
+### 400 — Bad Request
+
+Returned when the `id` path parameter is missing or empty.
+
+<ResponseField name="message" type="string">
+  Value: `"El ID es requerido"`.
+</ResponseField>
+
+#### Example Error Body
+
+```json
+{
+  "message": "El ID es requerido"
+}
+```
+
+### 401 — Unauthorized
+
+Returned by the auth middleware when no `Authorization` header is present or the token cannot be parsed.
+
+### 403 — Forbidden
+
+Returned by the auth middleware when the token is present but invalid or expired.
+
+### 500 — Internal Server Error
+
+Returned when the Firestore delete operation fails unexpectedly.
+
+<ResponseField name="message" type="string">
+  Value: `"Error deleting user"`.
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  The underlying error message from the caught exception.
+</ResponseField>
+
+#### Example Error Body
+
+```json
+{
+  "message": "Error deleting user",
+  "error": "Firestore permission denied"
+}
+```

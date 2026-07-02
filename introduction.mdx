@@ -1,0 +1,53 @@
+---
+title: "Agencia de Habilidades para el Futuro API"
+sidebarTitle: "Introduction"
+description: "REST API for applicant tracking built with Express.js and Firebase Firestore, featuring JWT auth and full CRUD on applicant records."
+---
+
+The **Agencia de Habilidades para el Futuro API** is a backend service designed to help a skills agency manage job applicants from intake through to placement. It exposes a clean REST interface over an Express.js v5 server, persists all applicant data in Firebase Firestore, and secures write operations with JSON Web Tokens so that only authenticated administrators can create, update, or delete records. The API is continuously deployed on Vercel, meaning you can start calling it immediately without running anything locally.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Clone the repo, set your environment variables, and make your first API call in under 5 minutes.
+  </Card>
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Full reference for every environment variable required to run the API locally or on your own Vercel project.
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/concepts/architecture">
+    Understand how Express.js, Firebase Firestore, and JWT authentication fit together under the hood.
+  </Card>
+  <Card title="Login Endpoint" icon="lock" href="/api/auth/login">
+    Authenticate as the admin user and receive a signed JWT to use with all protected routes.
+  </Card>
+</CardGroup>
+
+## What's in the API
+
+The API is organised into three logical groups of endpoints, each serving a distinct purpose.
+
+**Health check**
+A single `GET /up` endpoint returns `{ "status": "ok", "message": "Servidor activo" }` with no authentication required. Use it to verify that the server is reachable before running any other requests.
+
+**Authentication (`/api/auth`)**
+Three routes handle identity. `POST /api/auth/login` accepts admin credentials and returns a signed JWT valid for one hour. `GET /api/auth/public` is an open sanity-check route, and `GET /api/auth/private` is a protected mirror that confirms your token is being accepted correctly.
+
+**Applicants (`/api/postulantes`)**
+Full CRUD on applicant records stored in Firestore. Listing all applicants and fetching a single record by ID are public operations. Creating a new applicant, updating an existing one, and deleting a record all require a valid Bearer token issued by the login endpoint.
+
+<Note>
+  All protected routes expect the header `Authorization: Bearer <token>`. A missing or malformed header returns **401 Unauthorized**; an expired or invalid token returns **403 Forbidden**.
+</Note>
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Web framework | Express.js v5.2.1 (ESM) |
+| Database | Firebase Firestore v12 |
+| Authentication | jsonwebtoken v9.0.3 |
+| Password hashing | bcryptjs |
+| Deployment | Vercel |
+
+<Tip>
+  The live deployment is available at **https://proyecto-final-26-6tn2.vercel.app**. You can hit any public endpoint right now without cloning the repository or configuring any environment variables.
+</Tip>

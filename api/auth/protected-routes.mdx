@@ -1,0 +1,163 @@
+---
+title: "Public and protected auth routes"
+sidebarTitle: "Auth Routes"
+description: "GET /api/auth/public returns open content. GET /api/auth/private validates your Bearer token and returns the decoded JWT payload."
+---
+
+This page covers the two diagnostic auth routes provided by the API. `GET /api/auth/public` is open to everyone and is useful for verifying connectivity to the auth layer. `GET /api/auth/private` requires a valid Bearer token and echoes back the decoded JWT payload, making it a convenient way to confirm that a token was issued correctly and has not yet expired.
+
+---
+
+## GET /api/auth/public
+
+Returns a static confirmation message without requiring any authentication. Use this endpoint to check that the auth router is reachable before attempting a login.
+
+| Field | Value |
+|---|---|
+| **Method** | `GET` |
+| **Path** | `/api/auth/public` |
+| **Auth required** | No (public) |
+
+### Example request
+
+```bash
+curl https://proyecto-final-26-6tn2.vercel.app/api/auth/public
+```
+
+### Response — 200 OK
+
+```json
+{
+  "message": "Public content available for everyone"
+}
+```
+
+<Tip>
+  Call this route as a lightweight health check before your login flow. If it fails, there is a connectivity or deployment issue unrelated to token validity.
+</Tip>
+
+---
+
+## GET /api/auth/private
+
+Returns private content and the decoded JWT payload for the authenticated caller. The server extracts and verifies the Bearer token from the `Authorization` header using `authMiddleware` before the handler runs.
+
+| Field | Value |
+|---|---|
+| **Method** | `GET` |
+| **Path** | `/api/auth/private` |
+| **Auth required** | Yes — `Authorization: Bearer <token>` |
+
+### Example request
+
+```bash
+curl https://proyecto-final-26-6tn2.vercel.app/api/auth/private \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+### Response — 200 OK
+
+<ResponseField name="message" type="string">
+  Static confirmation string. Value is always `"Private content available only for authenticated users"`.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The decoded JWT payload attached to the request by `authMiddleware`.
+
+  <Expandable title="data fields">
+    <ResponseField name="data.email" type="string">
+      The admin email address that was used when the token was issued via `POST /api/auth/login`.
+    </ResponseField>
+
+    <ResponseField name="data.iat" type="number">
+      **Issued At** — Unix timestamp (seconds) recording when the token was created.
+    </ResponseField>
+
+    <ResponseField name="data.exp" type="number">
+      **Expires At** — Unix timestamp (seconds) after which the token is no longer valid. Always `iat + 3600` (1 hour).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+```json
+{
+  "message": "Private content available only for authenticated users",
+  "data": {
+    "email": "admin@example.com",
+    "iat": 1718000000,
+    "exp": 1718003600
+  }
+}
+```
+
+<Note>
+  `data.iat` and `data.exp` are standard JWT claims expressed as **Unix timestamps in seconds**. To convert to a human-readable date in JavaScript: `new Date(data.exp * 1000).toISOString()`.
+</Note>
+
+### Error responses
+
+<Expandable title="401 — Missing or malformed Authorization header">
+
+Returned when the `Authorization` header is absent or does not begin with the `Bearer ` prefix.
+
+```json
+{
+  "message": "Acceso denegado. No se proporcionó un token válido."
+}
+```
+
+</Expandable>
+
+<Expandable title="403 — Invalid or expired token">
+
+Returned when the token signature does not match `JWT_SECRET`, or when the token's `exp` claim is in the past.
+
+```json
+{
+  "message": "Token inválido o expirado"
+}
+```
+
+</Expandable>
+
+---
+
+## How authMiddleware works
+
+Every protected route in this API (including `GET /api/auth/private`) is guarded by `authMiddleware` (`src/middlewares/authMiddleware.js`). Understanding its validation flow helps when debugging `401` and `403` errors.
+
+```
+Incoming request
+      │
+      ▼
+Read req.header('Authorization')
+      │
+      ├─ absent or doesn't start with "Bearer "
+      │        └─▶ 401  Acceso denegado. No se proporcionó un token válido.
+      │
+      ▼
+Split on " " → extract token string
+      │
+      ▼
+jwt.verify(token, JWT_SECRET)
+      │
+      ├─ signature mismatch or token expired
+      │        └─▶ 403  Token inválido o expirado
+      │
+      ▼
+req.user = decoded payload  →  next()
+```
+
+**Step-by-step:**
+
+1. **Header presence check** — The middleware reads the raw `Authorization` header. If it is missing or does not start with the literal string `"Bearer "` (note the trailing space), the request is rejected immediately with `401`.
+
+2. **Token extraction** — The header value is split on `" "` and the second segment is used as the JWT string.
+
+3. **Signature verification** — `jwt.verify()` checks the token signature against `JWT_SECRET` and validates the `exp` claim. If verification fails for any reason (wrong secret, tampered payload, expiry), the middleware returns `403`.
+
+4. **Payload forwarding** — On success, the decoded payload object `{ email, iat, exp }` is attached to `req.user` and the request continues to the route handler.
+
+<Warning>
+  A `403` response from a protected route always means the token is either expired or was not signed with the correct secret. Obtain a fresh token via `POST /api/auth/login` and retry.
+</Warning>

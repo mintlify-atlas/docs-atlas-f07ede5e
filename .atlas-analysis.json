@@ -1,0 +1,81 @@
+{
+  "projectType": "api-service",
+  "projectName": "Agencia de Habilidades para el Futuro API",
+  "projectDescription": "A RESTful backend API built with Express.js and Firebase Firestore for managing job applicants, featuring JWT-based authentication and full CRUD operations on applicant records.",
+  "theme": "luma",
+  "primaryColor": "#2563EB",
+  "lightColor": "#EFF6FF",
+  "darkColor": "#1E3A8A",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/authentication",
+              "concepts/data-model"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/auth/login",
+              "api/auth/protected-routes"
+            ]
+          },
+          {
+            "group": "Applicants",
+            "pages": [
+              "api/applicants/list",
+              "api/applicants/get",
+              "api/applicants/create",
+              "api/applicants/update",
+              "api/applicants/delete"
+            ]
+          },
+          {
+            "group": "Health & Status",
+            "pages": [
+              "api/health"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "JWT-based authentication with admin credentials",
+    "Full CRUD operations on applicant records stored in Firebase Firestore",
+    "Bearer token middleware protecting write operations",
+    "Firebase Firestore integration for cloud-native data persistence",
+    "CORS-enabled Express.js server deployable to Vercel",
+    "Applicant model with fields for personal info, position applied, and application status"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/login",
+    "GET /api/auth/public",
+    "GET /api/auth/private",
+    "GET /api/postulantes",
+    "POST /api/postulantes",
+    "GET /api/postulantes/:id",
+    "PUT /api/postulantes/:id",
+    "DELETE /api/postulantes/:id",
+    "GET /up"
+  ]
+}

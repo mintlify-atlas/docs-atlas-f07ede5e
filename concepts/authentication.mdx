@@ -1,0 +1,146 @@
+---
+title: "JWT authentication in the Habilidades API"
+sidebarTitle: "Authentication"
+description: "How the API issues and validates JSON Web Tokens — from admin login through Bearer token usage on protected endpoints."
+---
+
+The Habilidades API uses a single-admin authentication model built on JSON Web Tokens (JWT). There are no user accounts in the database for API operators — instead, one privileged set of credentials is stored in environment variables. Clients exchange those credentials for a short-lived token, then attach the token to every write request.
+
+## Single-admin model
+
+Operator credentials live entirely in environment variables:
+
+| Variable         | Purpose                              |
+|------------------|--------------------------------------|
+| `ADMIN_EMAIL`    | The expected email for the admin login |
+| `ADMIN_PASSWORD` | The expected password for the admin login |
+| `JWT_SECRET`     | Secret used to sign and verify tokens |
+
+There is no database lookup during login. The controller performs a direct string comparison between the submitted credentials and the environment variable values. This means only one operator can authenticate at a time — the one whose credentials match those env vars.
+
+<Note>
+  `bcryptjs` is listed as a dependency but password comparison is currently performed as a plain string match against `ADMIN_PASSWORD`. No hashing is applied to the stored credential.
+</Note>
+
+## Login flow
+
+<Steps>
+  <Step title="Submit credentials">
+    Send a `POST` request to `/api/auth/login` with a JSON body containing `email` and `password`. Both fields are required.
+
+    ```bash
+    curl -X POST https://your-api.vercel.app/api/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{"email": "admin@example.com", "password": "secret"}'
+    ```
+  </Step>
+
+  <Step title="Validate against environment variables">
+    The login controller compares the submitted `email` against `ADMIN_EMAIL` and `password` against `ADMIN_PASSWORD`. If either field is missing, the server responds with `400 Bad Request`. If the values do not match, it responds with `401 Unauthorized`.
+  </Step>
+
+  <Step title="Sign the JWT">
+    On a successful match, `jsonwebtoken` signs a token with:
+    - **Payload:** `{ email }` — the admin's email address.
+    - **Secret:** `JWT_SECRET` environment variable.
+    - **Expiry:** `1h` from the time of issuance.
+  </Step>
+
+  <Step title="Receive the token">
+    The server returns a `200 OK` response with the token:
+
+    ```json
+    {
+      "message": "Login exitoso",
+      "token": "<jwt>"
+    }
+    ```
+
+    Store this token securely in your client — it is required for all protected endpoints.
+  </Step>
+</Steps>
+
+## Using the token
+
+Include the token in the `Authorization` header of every protected request using the `Bearer` scheme:
+
+```bash
+curl -X POST https://your-api.vercel.app/api/postulantes \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token>" \
+  -d '{
+    "name": "Ana",
+    "surname": "García",
+    "email": "ana@example.com",
+    "birthdate": "1990-04-15",
+    "telephone": "1122334455",
+    "city": "Buenos Aires",
+    "province": "Buenos Aires",
+    "applied_position": "Diseñadora UX"
+  }'
+```
+
+<Warning>
+  Tokens expire after **1 hour**. Once a token expires, all requests using it will receive a `403 Forbidden` response. You must call `POST /api/auth/login` again to obtain a fresh token.
+</Warning>
+
+## How `authMiddleware` works
+
+`src/middlewares/authMiddleware.js` is applied to every protected route. It performs the following checks in order:
+
+1. **Header presence** — reads `req.headers.authorization`. If absent, responds `401`.
+2. **Bearer format** — checks that the value starts with `Bearer `. If malformed, responds `401`.
+3. **Token verification** — calls `jwt.verify(token, JWT_SECRET)`. If the token is invalid or expired, responds `403`. If valid, the decoded payload (containing `email`) is injected into `req.user` and the request continues to the controller.
+
+```javascript
+// Simplified authMiddleware logic
+const authHeader = req.headers.authorization;
+
+if (!authHeader) return res.status(401).json({ message: "No token provided" });
+
+const [scheme, token] = authHeader.split(" ");
+if (scheme !== "Bearer" || !token) return res.status(401).json({ message: "Bad token format" });
+
+try {
+  const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  req.user = decoded;
+  next();
+} catch (err) {
+  return res.status(403).json({ message: "Invalid or expired token" });
+}
+```
+
+## Error reference
+
+| Status | Condition |
+|--------|-----------|
+| `400 Bad Request` | `email` or `password` missing from the login request body |
+| `401 Unauthorized` | Wrong credentials on login, or missing/malformed `Authorization` header on a protected endpoint |
+| `403 Forbidden` | Token signature invalid or token has expired |
+
+## Protected vs. public endpoints
+
+The following endpoints are **public** and require no token:
+
+- `GET /api/postulantes` — list all applicants
+- `GET /api/postulantes/:id` — get a single applicant
+- `GET /api/auth/public` — open test endpoint
+- `GET /up` — health check
+
+The following endpoints are **protected** and require a valid Bearer token:
+
+- `POST /api/postulantes` — create an applicant
+- `PUT /api/postulantes/:id` — update an applicant
+- `DELETE /api/postulantes/:id` — delete an applicant
+- `GET /api/auth/private` — protected test endpoint
+
+## Verifying your token
+
+Use `GET /api/auth/private` to confirm a token is valid without touching applicant data:
+
+```bash
+curl https://your-api.vercel.app/api/auth/private \
+  -H "Authorization: Bearer <token>"
+```
+
+A `200 OK` response confirms the token is valid and not yet expired. A `403` response means it is time to re-authenticate.

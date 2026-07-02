@@ -1,0 +1,88 @@
+---
+title: "GET /up — Server health check"
+sidebarTitle: "Health Check"
+description: "Lightweight health check endpoint that confirms the API server is running. Returns a JSON status object with no authentication required."
+---
+
+The **Agencia de Habilidades para el Futuro API** exposes a dedicated health check endpoint at `GET /up` that you can use to verify the server is reachable and accepting requests. Because the endpoint requires no authentication and performs no database operations, it responds almost instantaneously — making it ideal for uptime monitors, deployment pipelines, and pre-flight validation before heavier API calls.
+
+## GET /up
+
+Returns a JSON object confirming the server is active. No authentication or request body is required.
+
+| Property | Value |
+|---|---|
+| **Method** | `GET` |
+| **Path** | `/up` |
+| **Auth** | None (public) |
+| **Status** | `200 OK` |
+
+### Response fields
+
+<ResponseField name="status" type="string" required>
+  A short status string. Always `"ok"` when the server is running.
+</ResponseField>
+
+<ResponseField name="message" type="string" required>
+  A human-readable confirmation message. Always `"Servidor activo"` (Spanish for "Server active").
+</ResponseField>
+
+### Request
+
+<CodeGroup>
+```bash cURL
+curl https://proyecto-final-26-6tn2.vercel.app/up
+```
+</CodeGroup>
+
+### Response
+
+```json
+{
+  "status": "ok",
+  "message": "Servidor activo"
+}
+```
+
+<Note>
+  This endpoint always returns `200 OK` as long as the server process is running. There are no error cases specific to `/up` itself — if you receive anything other than a `200`, the server is down or unreachable.
+</Note>
+
+---
+
+## 404 — Unmatched routes
+
+Any request to a path that does not match a defined API route returns a `404 Not Found` response with a JSON error body.
+
+```json
+{
+  "error": "Ruta no encontrada"
+}
+```
+
+This applies to all HTTP methods and all undefined paths. If you encounter this response, verify that the endpoint path and method in your request match the API reference exactly.
+
+---
+
+## Suggested usage
+
+### Uptime monitoring
+
+Poll `GET /up` on a regular interval (e.g., every 60 seconds) from your monitoring service (UptimeRobot, Better Uptime, Pingdom, etc.). A non-`200` response or a network timeout should trigger an alert.
+
+### Pre-flight checks before API calls
+
+Call `/up` at the start of a batch job or integration script to confirm the API is reachable before issuing authenticated requests. This avoids confusing authentication or data errors that could mask a simple connectivity problem.
+
+```bash
+# Pre-flight check before running a data import script
+HEALTH=$(curl -s -o /dev/null -w "%{http_code}" https://proyecto-final-26-6tn2.vercel.app/up)
+if [ "$HEALTH" != "200" ]; then
+  echo "API unavailable. Aborting." && exit 1
+fi
+echo "API is up. Proceeding..."
+```
+
+<Tip>
+  In CI/CD pipelines, add a health check step immediately after deployment to confirm the new version is serving traffic before running smoke tests or promoting to production. A simple `curl --fail https://proyecto-final-26-6tn2.vercel.app/up` will exit with a non-zero code if the server does not return `200`, causing the pipeline to halt automatically.
+</Tip>

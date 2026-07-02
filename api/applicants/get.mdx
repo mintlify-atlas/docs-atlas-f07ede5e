@@ -1,0 +1,138 @@
+---
+title: "GET /api/postulantes/:id — Fetch one applicant"
+sidebarTitle: "Get Applicant"
+description: "Fetch a single applicant record by Firestore document ID. Public endpoint — no token required. Returns 404 if the applicant does not exist."
+---
+
+The **Get Applicant** endpoint retrieves a single applicant record from the `postulantes` Firestore collection using the document's unique ID. The full applicant object, including the Firestore document ID, is returned on success. No authentication token is needed to call this endpoint.
+
+## Endpoint
+
+| Method | Path |
+|--------|------|
+| `GET`  | `/api/postulantes/:id` |
+
+## Authentication
+
+None. This is a public endpoint.
+
+## Path Parameters
+
+<ParamField path="id" type="string" required>
+  The Firestore document ID of the applicant to retrieve.
+</ParamField>
+
+## Request
+
+No request body is required.
+
+### Example Request
+
+```bash
+curl -X GET https://proyecto-final-26-6tn2.vercel.app/api/postulantes/a1B2c3D4e5F6
+```
+
+## Response
+
+### 200 — Success
+
+Returns the full applicant object for the given document ID.
+
+<ResponseField name="id" type="string" required>
+  Firestore document ID for the applicant record.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  First name of the applicant.
+</ResponseField>
+
+<ResponseField name="surname" type="string" required>
+  Last name (surname) of the applicant.
+</ResponseField>
+
+<ResponseField name="email" type="string" required>
+  Email address of the applicant.
+</ResponseField>
+
+<ResponseField name="birthdate" type="string" required>
+  Date of birth of the applicant.
+</ResponseField>
+
+<ResponseField name="telephone" type="string" required>
+  Contact telephone number of the applicant.
+</ResponseField>
+
+<ResponseField name="city" type="string" required>
+  City of residence.
+</ResponseField>
+
+<ResponseField name="province" type="string" required>
+  Province of residence.
+</ResponseField>
+
+<ResponseField name="applied_position" type="string" required>
+  The job position the applicant applied for.
+</ResponseField>
+
+<ResponseField name="application_date" type="string" required>
+  ISO timestamp of when the application was created.
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Current status of the application (e.g., `"pending"`, `"reviewed"`).
+</ResponseField>
+
+#### Example Response Body
+
+```json
+{
+  "id": "a1B2c3D4e5F6",
+  "name": "María",
+  "surname": "González",
+  "email": "maria.gonzalez@email.com",
+  "birthdate": "1995-04-12",
+  "telephone": "+54 11 4567-8901",
+  "city": "Buenos Aires",
+  "province": "Buenos Aires",
+  "applied_position": "Diseñadora UX",
+  "application_date": "2024-03-15T10:30:00.000Z",
+  "status": "pending"
+}
+```
+
+### 404 — Not Found
+
+Returned when no document with the given ID exists in Firestore.
+
+<ResponseField name="message" type="string">
+  Value: `"User not found"`.
+</ResponseField>
+
+#### Example Error Body
+
+```json
+{
+  "message": "User not found"
+}
+```
+
+### 500 — Internal Server Error
+
+Returned when a Firestore read operation fails unexpectedly.
+
+<ResponseField name="message" type="string">
+  Value: `"Error fetching user"`.
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  The underlying error message from the caught exception.
+</ResponseField>
+
+#### Example Error Body
+
+```json
+{
+  "message": "Error fetching user",
+  "error": "Firestore read timed out"
+}
+```
